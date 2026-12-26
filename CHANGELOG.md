@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - 2026-12-26
+## [1.0.0] - 2026-12-26
 
 Gauntlet v1 (PRD Revision 2 — Ubuntu-first): a single-binary, schedule-based self-control website blocker for Ubuntu desktops. Replaces the earlier daemon/browser-extension prototype (preserved in git history).
 
