@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" alt="Gauntlet" width="88" />
+
 # Gauntlet
 
 **Block the site. Take away sudo. When the window ends, it unlocks itself.**
