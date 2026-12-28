@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- **Program blocking (`gauntlet block-app` / `unblock-app`)**: terminates matching user processes (`SIGTERM` → `SIGKILL`) during active windows via `/proc` (`comm`, executable basename, and `cmdline[0]`), while refusing to block critical system processes. Blocked programs are shown in `gauntlet list` and `gauntlet status`.
+- **Event log (`gauntlet log`)**: root-only (`0600`) `/var/log/gauntlet.log` with timestamped entries (window transitions, killed apps, fail-open events, config changes, recovery), auto-pruned to 14 days / 2,000 lines, printed cleanly with no pager (`-n`/`--lines`).
+- **Pause & resume (`gauntlet enable` / `gauntlet disable`)**: outside windows only; pauses scheduled windows while keeping your schedule and blocklists intact.
+- **Optional root-account lock (`gauntlet init --lock-root` / `gauntlet root-lock on|off`)**: when enabled and root has a usable password (`P`), locks the root account (`passwd -l root`) during active windows using a verified backup marker and automatically restores it (`passwd -u root`) on window exit or `gauntlet recover`.
+
 ## [1.0.0] - 2026-12-26
 
 Gauntlet v1 (PRD Revision 2 — Ubuntu-first): a single-binary, schedule-based self-control website blocker for Ubuntu desktops. Replaces the earlier daemon/browser-extension prototype (preserved in git history).

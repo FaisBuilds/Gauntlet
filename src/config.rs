@@ -7,18 +7,28 @@ use std::fs;
 
 pub const CONFIG_SCHEMA_VERSION: u32 = 1;
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Config {
     pub schema_version: u32,
     pub target_user: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     #[serde(default)]
     pub sudo_window_supported: bool,
     #[serde(default)]
     pub sudo_window_disabled_reason: Option<String>,
     #[serde(default)]
+    pub lock_root_account: bool,
+    #[serde(default)]
     pub schedule: Vec<ScheduleWindow>,
     #[serde(default)]
     pub domains: Vec<String>,
+    #[serde(default)]
+    pub blocked_apps: Vec<String>,
     #[serde(default)]
     pub trial_until_unix: Option<i64>,
     #[serde(default)]
@@ -32,10 +42,13 @@ impl Config {
         Self {
             schema_version: CONFIG_SCHEMA_VERSION,
             target_user,
+            enabled: true,
             sudo_window_supported: false,
             sudo_window_disabled_reason: None,
+            lock_root_account: false,
             schedule: Vec::new(),
             domains: Vec::new(),
+            blocked_apps: Vec::new(),
             trial_until_unix: None,
             trial_domain: None,
             trial_completed: false,

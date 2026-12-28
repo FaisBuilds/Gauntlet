@@ -51,6 +51,7 @@ fn gauntlet_cmd(root: &Path, now: &str) -> Command {
         .env("GAUNTLET_NO_DNS_CMDS", "1")
         .env("GAUNTLET_NO_NFT_CMDS", "1")
         .env("GAUNTLET_POLICY_ROOT", root)
+        .env("GAUNTLET_LOG_FILE", root.join("var/log/gauntlet.log"))
         .env("GAUNTLET_NOW", now)
         .env("NO_COLOR", "1")
         .env("USER", "testuser")

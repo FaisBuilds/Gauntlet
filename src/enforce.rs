@@ -1,11 +1,13 @@
+use crate::apps;
 use crate::browsers;
 use crate::config::Config;
 use crate::dns::{self, DnsApplyOutcome};
 use crate::firewall::{self, FirewallApplyOutcome};
+use crate::logbook;
 use crate::paths::Paths;
 use crate::schedule::{evaluate_schedule, Weekday};
 use crate::state::{State, STATE_SCHEMA_VERSION};
-use crate::sudo_window::{self, WindowStartOutcome};
+use crate::sudo_window::{self, RootLockOutcome, WindowStartOutcome};
 use crate::ui::UserError;
 use anyhow::Result;
 use chrono::{Datelike, Local, TimeZone, Timelike};
@@ -60,7 +62,7 @@ pub fn run(paths: &Paths) -> Result<State> {
     }
 
     let eval = evaluate_schedule(&cfg.schedule, now);
-    let schedule_or_trial_in_window = eval.in_window || trial_active;
+    let schedule_or_trial_in_window = cfg.enabled && (eval.in_window || trial_active);
 
     #[cfg(feature = "dev-escape")]
     let (in_window, dev_escaped) = apply_dev_escape(paths, schedule_or_trial_in_window)?;
@@ -75,6 +77,11 @@ pub fn run(paths: &Paths) -> Result<State> {
     if in_window && trial_active {
         active_windows.push("5-minute trial".to_string());
     }
+    let window_log_label = if active_windows.is_empty() {
+        "outside-window".to_string()
+    } else {
+        active_windows.join(", ")
+    };
 
     // Effective blocked domains include the dummy trial domain only during the trial.
     let mut effective_domains = cfg.domains.clone();
@@ -142,6 +149,12 @@ pub fn run(paths: &Paths) -> Result<State> {
                 eprintln!(
                     "ERROR [GAUNTLET FAIL-OPEN]: local DNS resolver down for {down_secs}s ({reason}). Restored normal DNS and removed firewall lockdown so internet remains usable."
                 );
+                let _ = logbook::append(
+                    paths,
+                    &window_log_label,
+                    "dns_fail_open",
+                    &format!("resolver down {down_secs}s ({reason}); restored normal DNS"),
+                );
                 (
                     false,
                     format!("FAIL-OPEN — resolver down {down_secs}s; normal DNS restored"),
@@ -206,6 +219,7 @@ pub fn run(paths: &Paths) -> Result<State> {
                 ),
                 WindowStartOutcome::SkippedFailOpen(reason) => {
                     eprintln!("WARN: {reason}");
+                    let _ = logbook::append(paths, &window_log_label, "sudo_fail_open", &reason);
                     (false, reason, 0)
                 }
             }
@@ -224,6 +238,95 @@ pub fn run(paths: &Paths) -> Result<State> {
         };
         (false, status, 0)
     };
+
+    // v1.1: Optional root-account lock during active windows (with verified restore on exit).
+    let root_lock_active = if in_window && cfg.lock_root_account {
+        match sudo_window::apply_root_lock_start(paths) {
+            Ok(RootLockOutcome::Locked) => true,
+            Ok(RootLockOutcome::AlreadyLocked) => false,
+            Err(err) => {
+                eprintln!("WARN: root-account lock skipped ({err})");
+                let _ = logbook::append(
+                    paths,
+                    &window_log_label,
+                    "root_lock_error",
+                    &format!("failed to lock root account: {err}"),
+                );
+                false
+            }
+        }
+    } else {
+        match sudo_window::apply_root_lock_end(paths) {
+            Ok(true) => {
+                let _ = logbook::append(
+                    paths,
+                    "outside-window",
+                    "root_unlocked",
+                    "restored root account password state",
+                );
+            }
+            Ok(false) => {}
+            Err(err) => {
+                eprintln!("WARN: failed to restore root account lock ({err})");
+            }
+        }
+        false
+    };
+
+    // v1.1: Program blocking during active windows.
+    if in_window && !cfg.blocked_apps.is_empty() {
+        let killed = apps::enforce_blocked_apps(paths, &cfg.target_user, &cfg.blocked_apps);
+        for proc in &killed {
+            let _ = logbook::append(
+                paths,
+                &window_log_label,
+                "app_blocked",
+                &format!(
+                    "killed {} (pid {}, rule {})",
+                    proc.comm, proc.pid, proc.matched_rule
+                ),
+            );
+        }
+    }
+
+    // Log window state transitions into root-only /var/log/gauntlet.log.
+    match &prev {
+        Some(p) if !p.in_window && in_window => {
+            let _ = logbook::append(
+                paths,
+                &window_log_label,
+                "window_entered",
+                &format!(
+                    "blocking {} domain(s), {} app(s); sudo={}",
+                    effective_domains.len(),
+                    cfg.blocked_apps.len(),
+                    if sudo_window_active { "locked" } else { "off" }
+                ),
+            );
+        }
+        Some(p) if p.in_window && !in_window => {
+            let _ = logbook::append(
+                paths,
+                "outside-window",
+                "window_exited",
+                "restored DNS, firewall, and sudo access",
+            );
+        }
+        None if in_window => {
+            let _ = logbook::append(
+                paths,
+                &window_log_label,
+                "window_entered",
+                &format!(
+                    "blocking {} domain(s), {} app(s); sudo={}",
+                    effective_domains.len(),
+                    cfg.blocked_apps.len(),
+                    if sudo_window_active { "locked" } else { "off" }
+                ),
+            );
+        }
+        _ => {}
+    }
 
     let reconciled_gap_seconds = prev.as_ref().and_then(|p| {
         let gap = now_unix - p.last_tick_unix;
@@ -293,6 +396,7 @@ pub fn run(paths: &Paths) -> Result<State> {
     let state = State {
         schema_version: STATE_SCHEMA_VERSION,
         initialized: true,
+        enabled: cfg.enabled,
         target_user: cfg.target_user.clone(),
         in_window,
         active_windows,
@@ -302,6 +406,7 @@ pub fn run(paths: &Paths) -> Result<State> {
         next_transition_into_window,
         rules_count: cfg.domains.len(),
         domains: cfg.domains.clone(),
+        blocked_apps: cfg.blocked_apps.clone(),
         dns_active,
         dns_status,
         dns_down_since_unix,
@@ -311,6 +416,8 @@ pub fn run(paths: &Paths) -> Result<State> {
         sudo_window_enabled: cfg.sudo_window_supported,
         sudo_window_active,
         sudo_window_status,
+        root_lock_enabled: cfg.lock_root_account,
+        root_lock_active,
         root_equiv_groups,
         ended_root_shells,
         covered_browsers: browser_cov.covered,

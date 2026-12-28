@@ -24,7 +24,12 @@ pub fn run_status(paths: &Paths) -> Result<()> {
 
     let now_unix = paths.now().timestamp();
 
-    let window_line = if state.in_window {
+    let window_line = if !state.enabled {
+        format!(
+            "{} (run `sudo gauntlet enable` to resume)",
+            ui::yellow("disabled")
+        )
+    } else if state.in_window {
         if state.active_windows.is_empty() {
             "inside window".to_string()
         } else {
@@ -72,9 +77,19 @@ pub fn run_status(paths: &Paths) -> Result<()> {
     let tick_age = (now_unix - state.last_tick_unix).max(0);
     let health_line = format_health(timer, tick_age, state.reconciled_gap_seconds);
 
+    let rules_line = if state.blocked_apps.is_empty() {
+        state.rules_count.to_string()
+    } else {
+        format!(
+            "{} domain(s), {} program(s)",
+            state.rules_count,
+            state.blocked_apps.len()
+        )
+    };
+
     println!("Window:      {window_line}");
     println!("Next:        {next_line}");
-    println!("Rules:       {}", state.rules_count);
+    println!("Rules:       {rules_line}");
     println!(
         "DNS:         {}",
         if state.dns_status.is_empty() {
@@ -92,6 +107,16 @@ pub fn run_status(paths: &Paths) -> Result<()> {
         }
     );
     println!("Sudo window: {}", state.sudo_window_status);
+    if state.root_lock_enabled {
+        println!(
+            "Root lock:   {}",
+            if state.root_lock_active {
+                "on (active — root locked for window)"
+            } else {
+                "on (standby — outside window)"
+            }
+        );
+    }
     if !state.root_equiv_groups.is_empty() {
         println!(
             "Warning:     {} (root-equivalent group(s): {})",

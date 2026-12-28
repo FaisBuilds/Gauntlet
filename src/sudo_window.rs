@@ -602,6 +602,99 @@ pub fn apply_window_end(paths: &Paths, target_user: &str) -> Result<WindowRestor
     Ok(report)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct RootLockBackup {
+    schema_version: u32,
+    locked_by_gauntlet: bool,
+    locked_at_unix: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootLockOutcome {
+    Locked,
+    AlreadyLocked,
+}
+
+/// Optionally lock the root account password during an active window (v1.1).
+/// Only locks if `passwd -S root` reports a usable password (`P`) and writes
+/// a verified root-only marker beforehand so it is always unlocked on exit/recover.
+pub fn apply_root_lock_start(paths: &Paths) -> Result<RootLockOutcome> {
+    let marker = paths.root_lock_backup_file();
+
+    if paths.skip_sudo_cmds {
+        if !marker.exists() {
+            let backup = RootLockBackup {
+                schema_version: BACKUP_SCHEMA_VERSION,
+                locked_by_gauntlet: true,
+                locked_at_unix: paths.now().timestamp(),
+            };
+            let mut bytes = serde_json::to_vec_pretty(&backup)?;
+            bytes.push(b'\n');
+            fsutil::atomic_write(&marker, &bytes, 0o600, 0o700)?;
+        }
+        return Ok(RootLockOutcome::Locked);
+    }
+
+    if marker.exists() {
+        if check_root_password_set() {
+            run_cmd("passwd", &["-l", "root"]).context("failed to lock root account")?;
+        }
+        return Ok(RootLockOutcome::Locked);
+    }
+
+    if !check_root_password_set() {
+        return Ok(RootLockOutcome::AlreadyLocked);
+    }
+
+    let backup = RootLockBackup {
+        schema_version: BACKUP_SCHEMA_VERSION,
+        locked_by_gauntlet: true,
+        locked_at_unix: paths.now().timestamp(),
+    };
+    let mut bytes = serde_json::to_vec_pretty(&backup)?;
+    bytes.push(b'\n');
+    fsutil::atomic_write(&marker, &bytes, 0o600, 0o700)?;
+
+    // Verify marker is readable before locking root (SEC-5).
+    let raw = fs::read_to_string(&marker)?;
+    let parsed: RootLockBackup = serde_json::from_str(&raw)?;
+    if !parsed.locked_by_gauntlet {
+        bail!("root-lock backup verification failed");
+    }
+
+    run_cmd("passwd", &["-l", "root"]).context("failed to lock root account")?;
+    Ok(RootLockOutcome::Locked)
+}
+
+/// Restore the root account password ONLY if Gauntlet locked it for the window.
+pub fn apply_root_lock_end(paths: &Paths) -> Result<bool> {
+    let marker = paths.root_lock_backup_file();
+    if !marker.exists() {
+        return Ok(false);
+    }
+
+    let raw = fs::read_to_string(&marker)
+        .with_context(|| format!("failed to read {}", marker.display()))?;
+    let backup: RootLockBackup = serde_json::from_str(&raw)
+        .with_context(|| format!("failed to parse {}", marker.display()))?;
+
+    if !backup.locked_by_gauntlet {
+        let _ = fs::remove_file(&marker);
+        return Ok(false);
+    }
+
+    if !paths.skip_sudo_cmds {
+        run_cmd("passwd", &["-u", "root"]).context("failed to unlock root account")?;
+        if !check_root_password_set() {
+            bail!("verification failed: root account did not return to unlocked password state");
+        }
+    }
+
+    fs::remove_file(&marker)
+        .with_context(|| format!("failed to remove {}", marker.display()))?;
+    Ok(true)
+}
+
 fn run_cmd(program: &str, args: &[&str]) -> Result<()> {
     let output = Command::new(program)
         .args(args)

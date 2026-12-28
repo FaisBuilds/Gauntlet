@@ -69,6 +69,17 @@ All live system/window tests run **in an Ubuntu VM only** (never on the host).
 
 ---
 
+## v1.1 Features
+
+| ID | PRD Requirement | Test / Script | Status | Evidence / Notes |
+|---|---|---|---|---|
+| F6-01 | Program blocking: `gauntlet block-app <name>…` kills listed user processes during windows (and rejects protected system processes) | Live VM (`tests/vm/test_v1_1.sh`) + `src/apps.rs` + `tests/feature6_v1_1.rs` | PASS | Live VM: `gauntlet-dummy-app` (PID 2200) killed at `14:17:03` via exe/cmdline match despite 15-char `comm` truncation; `unblock-app` refused during window; `systemd`/`bash`/`sudo`/`gauntlet` rejected |
+| F6-02 | `gauntlet log`: timestamped entries, auto-pruned (14d / 2,000 lines), root-only (`0600`), no pager | Live VM (`tests/vm/test_v1_1.sh`) + `src/logbook.rs` + `tests/feature6_v1_1.rs` | PASS | Live VM: `600 root:root /var/log/gauntlet.log` (non-root read denied), logged `initialized`, `block_app_added`, `app_blocked`, `window_entered`, `root_unlocked`, `window_exited`; removed cleanly by `uninstall` |
+| F6-03 | `gauntlet enable` / `disable` (outside windows only) | Live VM (`tests/vm/test_v1_1.sh`) + `tests/feature6_v1_1.rs` | PASS | Refused during active window; outside window `disable` paused `00:00-24:00` schedule without losing rules/schedule; `enable` resumed cleanly |
+| F6-04 | Optional root-account lock during windows (`--lock-root` / `gauntlet root-lock on\|off`) with verified restore on exit/recover | Live VM (`tests/vm/test_v1_1.sh`) + `tests/feature6_v1_1.rs` | PASS | Live VM: with root password set (`P`), locked during window (`su -c id root` denied with real password) and auto-restored to `P` on window exit (`root_unlocked` logged) |
+
+---
+
 ## Platform Facts Verified in Ubuntu 24.04.5 LTS VM
 
 - **sudo**: Classic `Sudo version 1.9.15p5` (`%admin ALL=(ALL) ALL`, `%sudo ALL=(ALL:ALL) ALL`, `@includedir /etc/sudoers.d`).

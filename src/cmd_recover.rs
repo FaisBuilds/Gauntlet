@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::dns;
 use crate::firewall;
+use crate::logbook;
 use crate::paths::Paths;
 use crate::state::State;
 use crate::sudo_window;
@@ -21,6 +22,7 @@ pub fn run_recover(paths: &Paths, user_override: Option<&str>) -> Result<()> {
 
     let target_user = resolve_recovery_user(paths, user_override)?;
     let report = sudo_window::apply_window_end(paths, &target_user)?;
+    let root_unlocked = sudo_window::apply_root_lock_end(paths)?;
     let fw_removed = firewall::apply_window_end(paths)?;
     let dns_report = dns::apply_window_end(paths)?;
 
@@ -53,6 +55,7 @@ pub fn run_recover(paths: &Paths, user_override: Option<&str>) -> Result<()> {
         state.firewall_status = "off — restored via `gauntlet recover`".to_string();
         state.sudo_window_active = false;
         state.sudo_window_status = "off — restored via `gauntlet recover`".to_string();
+        state.root_lock_active = false;
         state.last_transition_unix = Some(paths.now().timestamp());
         state.last_transition_kind = Some("recovered".to_string());
         state.save(paths)?;
@@ -87,6 +90,9 @@ pub fn run_recover(paths: &Paths, user_override: Option<&str>) -> Result<()> {
         );
     }
 
+    if root_unlocked {
+        println!("  - Restored root account password (unlocked via `passwd -u root`)");
+    }
     if fw_removed {
         println!("  - Removed firewall table: table inet gauntlet");
     }
@@ -115,6 +121,16 @@ pub fn run_recover(paths: &Paths, user_override: Option<&str>) -> Result<()> {
             ui::yellow("could not fully verify (no valid backup found; run `usermod -aG sudo <user>` if needed)")
         );
     }
+
+    let _ = logbook::append(
+        paths,
+        "recover",
+        "recovered",
+        &format!(
+            "user={target_user}, groups_restored={}, root_unlocked={root_unlocked}",
+            report.restored_groups.join(",")
+        ),
+    );
 
     Ok(())
 }

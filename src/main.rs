@@ -1,8 +1,12 @@
+mod apps;
 mod browsers;
 mod cli;
 mod cmd_add;
+mod cmd_block_app;
+mod cmd_enable;
 mod cmd_init;
 mod cmd_list;
+mod cmd_log;
 mod cmd_recover;
 mod cmd_remove;
 mod cmd_schedule;
@@ -14,6 +18,7 @@ mod domain;
 mod enforce;
 mod firewall;
 mod fsutil;
+mod logbook;
 mod paths;
 mod schedule;
 mod state;
@@ -22,7 +27,7 @@ mod systemd;
 mod ui;
 
 use clap::Parser;
-use cli::{Cli, Command};
+use cli::{Cli, Command, ToggleState};
 use paths::Paths;
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -48,10 +53,22 @@ fn main() -> ExitCode {
     let cli = Cli::parse_from(raw_args);
 
     let result = match cli.command {
-        Command::Init { user, no_trial } => cmd_init::run_init(&paths, user.as_deref(), no_trial),
+        Command::Init {
+            user,
+            no_trial,
+            lock_root,
+        } => cmd_init::run_init(&paths, user.as_deref(), no_trial, lock_root),
         Command::Add { .. } => unreachable!("handled before clap parsing"),
         Command::Remove { domains } => cmd_remove::run_remove(&paths, &domains),
         Command::List => cmd_list::run_list(&paths),
+        Command::BlockApp { names } => cmd_block_app::run_block_app(&paths, &names),
+        Command::UnblockApp { names } => cmd_block_app::run_unblock_app(&paths, &names),
+        Command::Log { lines } => cmd_log::run_log(&paths, lines),
+        Command::Enable => cmd_enable::run_set_enabled(&paths, true),
+        Command::Disable => cmd_enable::run_set_enabled(&paths, false),
+        Command::RootLock { state } => {
+            cmd_enable::run_set_root_lock(&paths, matches!(state, ToggleState::On))
+        }
         Command::Status => cmd_status::run_status(&paths),
         Command::Schedule { action } => cmd_schedule::run_schedule(&paths, action),
         Command::Recover { user } => cmd_recover::run_recover(&paths, user.as_deref()),

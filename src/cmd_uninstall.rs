@@ -42,9 +42,10 @@ pub fn run_uninstall(paths: &Paths) -> Result<()> {
         .into());
     }
 
-    // 1. Ensure firewall, DNS, and sudo state are fully restored.
+    // 1. Ensure firewall, DNS, root-lock, and sudo state are fully restored.
     let _ = firewall::apply_window_end(paths)?;
     let _ = dns::apply_window_end(paths)?;
+    let _ = sudo_window::apply_root_lock_end(paths);
     if let Ok(Some(cfg)) = Config::load(paths) {
         let _ = sudo_window::apply_window_end(paths, &cfg.target_user);
     } else if let Ok(Some(state)) = State::load(paths) {
@@ -93,9 +94,12 @@ pub fn run_uninstall(paths: &Paths) -> Result<()> {
             .status();
     }
 
-    // 4. Remove /etc/gauntlet and /var/lib/gauntlet completely.
+    // 4. Remove /etc/gauntlet, /var/lib/gauntlet, and /var/log/gauntlet.log completely.
     remove_dir_if_exists(&paths.config_dir)?;
     remove_dir_if_exists(&paths.state_dir)?;
+    if paths.log_file.exists() {
+        let _ = fs::remove_file(&paths.log_file);
+    }
 
     println!("{} Removed Gauntlet configuration, state, units, and policies.", ui::green("OK"));
     if !removed_policies.is_empty() {

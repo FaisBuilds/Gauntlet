@@ -3,6 +3,7 @@ use crate::config::Config;
 use crate::dns;
 use crate::enforce;
 use crate::firewall;
+use crate::logbook;
 use crate::paths::Paths;
 use crate::sudo_window;
 use crate::systemd;
@@ -13,7 +14,12 @@ use std::env;
 pub const TRIAL_DURATION_SECS: i64 = 5 * 60;
 pub const TRIAL_DUMMY_DOMAIN: &str = "gauntlet-trial.example.com";
 
-pub fn run_init(paths: &Paths, user_override: Option<&str>, no_trial: bool) -> Result<()> {
+pub fn run_init(
+    paths: &Paths,
+    user_override: Option<&str>,
+    no_trial: bool,
+    lock_root: bool,
+) -> Result<()> {
     if !systemd::is_systemd_running(paths) {
         return Err(UserError::new(
             "Cannot initialize Gauntlet: systemd is not running.",
@@ -98,7 +104,20 @@ pub fn run_init(paths: &Paths, user_override: Option<&str>, no_trial: bool) -> R
         false
     };
 
+    if lock_root {
+        config.lock_root_account = true;
+    }
+
     config.save(paths)?;
+    let _ = logbook::append(
+        paths,
+        "init",
+        "initialized",
+        &format!(
+            "user={}, sudo_window={}, lock_root={}",
+            config.target_user, config.sudo_window_supported, config.lock_root_account
+        ),
+    );
     // Install systemd units first (so `gauntlet-dnsmasq.service` exists when
     // `enforce::run` starts the trial), run initial enforcement synchronously,
     // and then enable the one-minute timer.

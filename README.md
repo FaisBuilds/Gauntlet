@@ -56,11 +56,17 @@ Or build it from source: `packaging/build-deb.sh`.
 sudo gauntlet init                               # pre-flight checks, browser DoH-off policies, 5-minute trial
 sudo gauntlet add reddit.com                     # blocks reddit.com and all subdomains (whitelisted during windows)
 sudo gauntlet remove reddit.com                  # outside a window only
-gauntlet list                                    # list blocked domains (no sudo)
+sudo gauntlet block-app firefox steam            # terminate listed programs during active windows
+sudo gauntlet unblock-app steam                  # outside a window only
+gauntlet list                                    # list blocked domains and programs (no sudo)
 sudo gauntlet schedule set mon-fri 09:00-17:00   # set a blocking schedule
 sudo gauntlet schedule add sat,sun 10:00-14:00   # add another window
 gauntlet schedule show                           # view schedule (no sudo)
 gauntlet status                                  # window, next transition, DNS, firewall, sudo wall, browsers, health
+sudo gauntlet log                                # timestamped event log (root-only, auto-pruned, no pager)
+sudo gauntlet disable                            # pause windows while keeping rules (outside a window only)
+sudo gauntlet enable                             # resume enforcement (outside a window only)
+sudo gauntlet root-lock on                       # optional: lock root password during windows (outside a window only)
 sudo gauntlet uninstall                          # outside a window only: purges package and leaves nothing behind
 ```
 

@@ -15,6 +15,7 @@ pub const DEFAULT_RESOLVED_CONF_D: &str = "/etc/systemd/resolved.conf.d";
 pub const DEFAULT_UPSTREAM_RESOLV: &str = "/run/systemd/resolve/resolv.conf";
 pub const DEFAULT_DNSMASQ_BIN: &str = "/usr/sbin/dnsmasq";
 pub const DEFAULT_NFT_BIN: &str = "/usr/sbin/nft";
+pub const DEFAULT_LOG_FILE: &str = "/var/log/gauntlet.log";
 
 #[derive(Debug, Clone)]
 pub struct Paths {
@@ -31,6 +32,7 @@ pub struct Paths {
     pub upstream_resolv: PathBuf,
     pub dnsmasq_bin: PathBuf,
     pub nft_bin: PathBuf,
+    pub log_file: PathBuf,
     pub policy_root: PathBuf,
     pub skip_systemctl: bool,
     pub skip_sudo_cmds: bool,
@@ -64,6 +66,7 @@ impl Paths {
         let upstream_resolv_override = env::var_os("GAUNTLET_UPSTREAM_RESOLV").map(PathBuf::from);
         let dnsmasq_bin_override = env::var_os("GAUNTLET_DNSMASQ_BIN").map(PathBuf::from);
         let nft_bin_override = env::var_os("GAUNTLET_NFT_BIN").map(PathBuf::from);
+        let log_file_override = env::var_os("GAUNTLET_LOG_FILE").map(PathBuf::from);
         let policy_root_override = env::var_os("GAUNTLET_POLICY_ROOT").map(PathBuf::from);
         let skip_systemctl = env::var_os("GAUNTLET_NO_SYSTEMCTL").is_some();
         let skip_sudo_cmds = env::var_os("GAUNTLET_NO_SUDO_CMDS").is_some();
@@ -77,6 +80,7 @@ impl Paths {
             || systemd_run_override.is_some()
             || sudoers_d_override.is_some()
             || resolv_override.is_some()
+            || log_file_override.is_some()
             || policy_root_override.is_some();
 
         Self {
@@ -98,6 +102,7 @@ impl Paths {
             dnsmasq_bin: dnsmasq_bin_override
                 .unwrap_or_else(|| PathBuf::from(DEFAULT_DNSMASQ_BIN)),
             nft_bin: nft_bin_override.unwrap_or_else(|| PathBuf::from(DEFAULT_NFT_BIN)),
+            log_file: log_file_override.unwrap_or_else(|| PathBuf::from(DEFAULT_LOG_FILE)),
             policy_root: policy_root_override.unwrap_or_else(|| PathBuf::from("/")),
             skip_systemctl,
             skip_sudo_cmds,
@@ -123,6 +128,7 @@ impl Paths {
             upstream_resolv: PathBuf::from(DEFAULT_UPSTREAM_RESOLV),
             dnsmasq_bin: PathBuf::from(DEFAULT_DNSMASQ_BIN),
             nft_bin: PathBuf::from(DEFAULT_NFT_BIN),
+            log_file: PathBuf::from(DEFAULT_LOG_FILE),
             policy_root: PathBuf::from("/"),
             skip_systemctl: false,
             skip_sudo_cmds: false,
@@ -173,6 +179,7 @@ impl Paths {
             upstream_resolv,
             dnsmasq_bin: root.join("usr/sbin/dnsmasq"),
             nft_bin: root.join("usr/sbin/nft"),
+            log_file: root.join("var/log/gauntlet.log"),
             policy_root: root.to_path_buf(),
             skip_systemctl: true,
             skip_sudo_cmds: true,
@@ -217,6 +224,10 @@ impl Paths {
 
     pub fn nft_ruleset_file(&self) -> PathBuf {
         self.config_dir.join("gauntlet.nft")
+    }
+
+    pub fn root_lock_backup_file(&self) -> PathBuf {
+        self.config_dir.join("root-lock-backup.json")
     }
 
     pub fn gauntlet_sudoers_file(&self) -> PathBuf {

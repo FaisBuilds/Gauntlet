@@ -52,6 +52,7 @@ fn gauntlet_cmd(root: &Path, now: &str, skip_dns: bool) -> Command {
         )
         .env("GAUNTLET_DNSMASQ_BIN", root.join("usr/sbin/missing-dnsmasq"))
         .env("GAUNTLET_POLICY_ROOT", root)
+        .env("GAUNTLET_LOG_FILE", root.join("var/log/gauntlet.log"))
         .env("GAUNTLET_NO_SYSTEMCTL", "1")
         .env("GAUNTLET_NO_SUDO_CMDS", "1")
         .env("GAUNTLET_NO_NFT_CMDS", "1")

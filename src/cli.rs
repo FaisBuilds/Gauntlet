@@ -1,4 +1,4 @@
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -21,6 +21,9 @@ pub enum Command {
         /// Skip the initial 5-minute trial window
         #[arg(long)]
         no_trial: bool,
+        /// Optionally lock the root account password during active windows (if set)
+        #[arg(long)]
+        lock_root: bool,
     },
     /// Add one or more domains to the blocklist (whitelisted during windows; rejects all flags)
     Add {
@@ -32,8 +35,33 @@ pub enum Command {
         /// Plain ASCII domains to remove
         domains: Vec<String>,
     },
-    /// List blocked domains (no root required)
+    /// List blocked domains and programs (no root required)
     List,
+    /// Block one or more programs (killed during active windows)
+    BlockApp {
+        /// Executable names (e.g. `firefox`, `steam`, `discord`)
+        names: Vec<String>,
+    },
+    /// Remove one or more blocked programs (outside a window only)
+    UnblockApp {
+        /// Executable names to unblock
+        names: Vec<String>,
+    },
+    /// Show recent timestamped Gauntlet events (root-only, no pager)
+    Log {
+        /// Maximum number of recent lines to display
+        #[arg(short = 'n', long, default_value_t = 30)]
+        lines: usize,
+    },
+    /// Re-enable Gauntlet schedule enforcement (outside a window only)
+    Enable,
+    /// Pause Gauntlet schedule enforcement while keeping rules and schedule (outside a window only)
+    Disable,
+    /// Toggle optional root-account locking during active windows (outside a window only)
+    RootLock {
+        /// Enable (`on`) or disable (`off`) root-account locking during windows
+        state: ToggleState,
+    },
     /// Show current window state, schedule transition, rules, sudo-window status, and health
     Status,
     /// View or modify the blocking schedule
@@ -55,6 +83,12 @@ pub enum Command {
     /// VM-only dev escape: immediately end the active window and restore sudo
     #[cfg(feature = "dev-escape")]
     DevEscape,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ToggleState {
+    On,
+    Off,
 }
 
 #[derive(Debug, Subcommand)]

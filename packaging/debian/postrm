@@ -20,6 +20,7 @@ esac
 case "$1" in
     purge)
         rm -rf /etc/gauntlet /var/lib/gauntlet
+        rm -f /var/log/gauntlet.log
         for f in \
             /var/snap/chromium/current/policies/managed/gauntlet-doh.json \
             /etc/chromium/policies/managed/gauntlet-doh.json \

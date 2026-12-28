@@ -6,12 +6,18 @@ use std::fs;
 
 pub const STATE_SCHEMA_VERSION: u32 = 1;
 
+fn default_true() -> bool {
+    true
+}
+
 /// World-readable enforcement snapshot written every `gauntlet enforce` run.
-/// `gauntlet status` and `gauntlet schedule show` read this file without root (SEC-6, SEC-8).
+/// `gauntlet status`, `list`, and `schedule show` read this file without root (SEC-6, SEC-8).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct State {
     pub schema_version: u32,
     pub initialized: bool,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     pub target_user: String,
     pub in_window: bool,
     #[serde(default)]
@@ -24,6 +30,8 @@ pub struct State {
     pub rules_count: usize,
     #[serde(default)]
     pub domains: Vec<String>,
+    #[serde(default)]
+    pub blocked_apps: Vec<String>,
     #[serde(default)]
     pub dns_active: bool,
     #[serde(default)]
@@ -40,6 +48,10 @@ pub struct State {
     #[serde(default)]
     pub sudo_window_active: bool,
     pub sudo_window_status: String,
+    #[serde(default)]
+    pub root_lock_enabled: bool,
+    #[serde(default)]
+    pub root_lock_active: bool,
     #[serde(default)]
     pub root_equiv_groups: Vec<String>,
     #[serde(default)]

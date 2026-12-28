@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::dns;
 use crate::domain;
+use crate::logbook;
 use crate::paths::Paths;
 use crate::state::State;
 use crate::ui::{self, UserError};
@@ -81,6 +82,12 @@ pub fn run_add(paths: &Paths, raw_args: &[OsString]) -> Result<()> {
             }
             let _ = state.save(paths);
         }
+        let _ = logbook::append(
+            paths,
+            "config",
+            "domain_added",
+            &format!("added domain(s): {}", added.join(", ")),
+        );
     }
 
     for dom in &added {
