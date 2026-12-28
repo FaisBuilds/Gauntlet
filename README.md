@@ -13,7 +13,7 @@ A schedule-based self-control website blocker for Ubuntu desktops — simple, qu
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform: Ubuntu](https://img.shields.io/badge/platform-Ubuntu-E95420)](#supported-platforms)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-orange)](#how-it-works)
-[![Latest Release](https://img.shields.io/github/v/release/FaisBuilds/Gauntlet?color=C8452D)](https://github.com/FaisBuilds/Gauntlet/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/FaisBuilds/Gauntlet?color=E5484D)](https://github.com/FaisBuilds/Gauntlet/releases/latest)
 
 <br>
 
@@ -58,6 +58,8 @@ Or build it from source: `packaging/build-deb.sh`.
 sudo gauntlet init                               # pre-flight checks, browser DoH-off policies, 5-minute trial
 sudo gauntlet add reddit.com                     # blocks reddit.com and all subdomains (whitelisted during windows)
 sudo gauntlet remove reddit.com                  # outside a window only
+sudo gauntlet import blocklist.txt               # bulk-import domains from a file
+gauntlet export                                  # saves your blocklist to gauntlet-blocklist.txt (no sudo)
 sudo gauntlet block-app firefox steam            # terminate listed programs during active windows
 sudo gauntlet unblock-app steam                  # outside a window only
 gauntlet list                                    # list blocked domains and programs (no sudo)

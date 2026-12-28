@@ -11,6 +11,7 @@ mod cmd_recover;
 mod cmd_remove;
 mod cmd_schedule;
 mod cmd_status;
+mod cmd_transfer;
 mod cmd_uninstall;
 mod config;
 mod dns;
@@ -61,6 +62,8 @@ fn main() -> ExitCode {
         Command::Add { .. } => unreachable!("handled before clap parsing"),
         Command::Remove { domains } => cmd_remove::run_remove(&paths, &domains),
         Command::List => cmd_list::run_list(&paths),
+        Command::Import { file } => cmd_transfer::run_import(&paths, &file),
+        Command::Export { file } => cmd_transfer::run_export(&paths, file.as_deref()),
         Command::BlockApp { names } => cmd_block_app::run_block_app(&paths, &names),
         Command::UnblockApp { names } => cmd_block_app::run_unblock_app(&paths, &names),
         Command::Log { lines } => cmd_log::run_log(&paths, lines),

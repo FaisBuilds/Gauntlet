@@ -37,6 +37,16 @@ pub enum Command {
     },
     /// List blocked domains and programs (no root required)
     List,
+    /// Import blocked domains from a text or hosts file
+    Import {
+        /// Path to the blocklist file (one domain per line, or hosts format)
+        file: String,
+    },
+    /// Export blocked domains to a file (defaults to gauntlet-blocklist.txt, no root required)
+    Export {
+        /// Optional output file path (defaults to gauntlet-blocklist.txt)
+        file: Option<String>,
+    },
     /// Block one or more programs (killed during active windows)
     BlockApp {
         /// Executable names (e.g. `firefox`, `steam`, `discord`)
