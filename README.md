@@ -99,6 +99,8 @@ If a bug ever locks you out:
 
 Ubuntu Desktop (current LTS and newest release) with `systemd`, `nftables`, and `dnsmasq-base`.
 
+Fedora and Arch are planned. 👍 [this issue](https://github.com/FaisBuilds/Gauntlet/issues/1) if you want them.
+
 ## Development
 
 ```bash
