@@ -17,9 +17,9 @@ A schedule-based self-control website blocker for Ubuntu desktops — simple, qu
 
 <br>
 
-<!-- Demo GIF slot: drop docs/gauntlet-demo.gif in the repo and uncomment the two lines below -->
-<!-- <img src="docs/gauntlet-demo.gif" alt="Gauntlet demo: running init, observing the DNS block and sudo denial, and automatic unlock" width="800" /> -->
-<!-- <sub>Set a schedule → hit a blocked site → try `sudo` → everything unlocks automatically when the window ends.</sub> -->
+<img src="docs/gauntlet-demo.gif" alt="Gauntlet demo: running init, observing the DNS block and sudo denial, and automatic unlock" width="800" />
+<br>
+<sub>Run <code>sudo gauntlet init</code> → hit a blocked site → try <code>sudo</code> → everything unlocks automatically when the window ends.</sub>
 
 </div>
 
